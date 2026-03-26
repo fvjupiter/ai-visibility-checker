@@ -37,9 +37,6 @@ export default function ScoreRing({ score }: ScoreRingProps) {
             strokeDasharray={circumference}
             strokeDashoffset={offset}
             className="animate-score-fill"
-            style={{
-              "--tw-animate-from": `stroke-dashoffset: ${circumference}`,
-            } as React.CSSProperties}
           />
         </svg>
         {/* Score text in center */}

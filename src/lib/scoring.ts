@@ -1,4 +1,4 @@
-import type { AnalysisResult, FullAnalysis, BusinessInput, PromptCategoryId } from "./schemas";
+import type { AnalysisResult, FullAnalysis, BusinessInput, PromptCategoryId, GuideStep } from "./schemas";
 import { PROMPT_CATEGORIES } from "./schemas";
 
 /**
@@ -180,7 +180,8 @@ export function generateRecommendations(results: AnalysisResult[], score: number
  */
 export function buildFullAnalysis(
   business: BusinessInput,
-  results: AnalysisResult[]
+  results: AnalysisResult[],
+  guide: GuideStep[] = []
 ): FullAnalysis {
   const { score, breakdown } = calculateScore(results);
   const recommendations = generateRecommendations(results, score);
@@ -191,6 +192,7 @@ export function buildFullAnalysis(
     score,
     scoreBreakdown: breakdown,
     recommendations,
+    guide,
     timestamp: new Date().toISOString(),
   };
 }

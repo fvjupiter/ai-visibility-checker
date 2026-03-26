@@ -7,8 +7,10 @@ import {
   businessInputSchema,
   promptResultSchema,
   detailsFoundSchema,
+  guideStepSchema,
   type AnalysisResult,
   type PromptCategoryId,
+  type GuideStep,
 } from "@/lib/schemas";
 
 // Schema for non-detail prompts (no detailsFound field)
@@ -160,6 +162,62 @@ Beantworte die Frage ausführlich, dann analysiere deine eigene Antwort im Hinbl
     );
 
     const fullAnalysis = buildFullAnalysis(input, analysisResults);
+
+    // Generate step-by-step guide with GPT-4o (better model for nuanced advice)
+    let guide: GuideStep[] = [];
+    try {
+      const scoreSummary = analysisResults.map((r) => {
+        const cat = r.categoryId;
+        return `${cat}: ${r.result.mentioned ? "erwähnt" : "NICHT erwähnt"}${r.result.position ? `, Platz ${r.result.position}` : ""}${r.result.sentiment ? `, ${r.result.sentiment}` : ""}`;
+      }).join("\n");
+
+      const detailResult = analysisResults.find((r) => r.categoryId === "detail");
+      const detailsSummary = detailResult?.result.detailsFound
+        ? Object.entries(detailResult.result.detailsFound)
+            .map(([k, v]) => `${k}: ${v ? "✓" : "✗"}`)
+            .join(", ")
+        : "keine Details verfügbar";
+
+      const guideResult = await generateText({
+        model: openai("gpt-4o"),
+        output: Output.object({
+          schema: z.object({
+            steps: z.array(guideStepSchema).describe("3-5 actionable steps sorted by impact (high first)"),
+          }),
+        }),
+        system: `Du bist ein KI-Sichtbarkeits-Berater für lokale Unternehmen. Erstelle einen konkreten, priorisierten Maßnahmenplan.
+Regeln:
+- Maximal 5 Schritte, sortiert nach Impact (high zuerst)
+- Jeder Schritt muss spezifisch für dieses Unternehmen sein (nicht generisch)
+- Beschreibungen kurz und actionable (1-2 Sätze)
+- Für jeden Schritt einen konkreten KI/ChatGPT-Prompt als Beispiel, den der Nutzer kopieren und nutzen kann, um bei der Umsetzung Hilfe zu bekommen
+- Sprache: Deutsch
+- Fokus auf die schwächsten Bereiche der Analyse`,
+        prompt: `Unternehmen: ${input.businessName}
+Branche: ${input.category}
+Standort: ${input.location}
+Website: ${input.website || "keine"}
+Score: ${fullAnalysis.score}/100
+
+Analyse-Ergebnisse:
+${scoreSummary}
+
+Detail-Check: ${detailsSummary}
+
+Wettbewerber: ${analysisResults.flatMap((r) => r.result.competitors).filter(Boolean).join(", ") || "keine erkannt"}
+
+Erstelle einen Step-by-Step-Maßnahmenplan, der die KI-Sichtbarkeit dieses Unternehmens verbessert.`,
+      });
+
+      if (guideResult.output?.steps) {
+        guide = guideResult.output.steps;
+      }
+    } catch (guideError) {
+      console.error("Guide generation failed (non-critical):", guideError);
+      // Guide is optional — analysis still works without it
+    }
+
+    fullAnalysis.guide = guide;
 
     return Response.json(fullAnalysis);
   } catch (error) {

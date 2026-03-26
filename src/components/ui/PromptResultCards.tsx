@@ -92,9 +92,9 @@ export default function PromptResultCards({ results }: PromptResultCardsProps) {
                   <div>
                     <span className="text-xs font-medium text-muted uppercase tracking-wider">Genannte Wettbewerber</span>
                     <div className="mt-1 flex flex-wrap gap-1.5">
-                      {competitors.map((comp) => (
+                      {competitors.map((comp, idx) => (
                         <span
-                          key={comp}
+                          key={`${comp}-${idx}`}
                           className="rounded-md bg-muted-bg px-2 py-1 text-xs font-medium text-foreground"
                         >
                           {comp}

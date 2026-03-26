@@ -6,13 +6,14 @@ import PromptResultCards from "@/components/ui/PromptResultCards";
 import FactCheckList from "@/components/ui/FactCheckList";
 import CompetitorOverview from "@/components/ui/CompetitorOverview";
 import RecommendationsList from "@/components/ui/RecommendationsList";
+import StepByStepGuide from "@/components/ui/StepByStepGuide";
 
 interface ResultsSectionProps {
   analysis: FullAnalysis;
 }
 
 export default function ResultsSection({ analysis }: ResultsSectionProps) {
-  const { score, scoreBreakdown, results, recommendations, business } = analysis;
+  const { score, scoreBreakdown, results, recommendations, guide, business } = analysis;
   const detailResult = results.find((r) => r.categoryId === "detail");
 
   return (
@@ -84,6 +85,13 @@ export default function ResultsSection({ analysis }: ResultsSectionProps) {
         <div className="animate-fade-in-up" style={{ animationDelay: "450ms" }}>
           <RecommendationsList recommendations={recommendations} />
         </div>
+
+        {/* Step-by-Step Guide */}
+        {guide && guide.length > 0 && (
+          <div className="animate-fade-in-up" style={{ animationDelay: "550ms" }}>
+            <StepByStepGuide steps={guide} businessName={business.businessName} />
+          </div>
+        )}
       </div>
     </section>
   );

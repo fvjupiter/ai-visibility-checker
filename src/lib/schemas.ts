@@ -88,6 +88,16 @@ export const promptResultSchema = z.object({
 
 export type PromptResult = z.infer<typeof promptResultSchema>;
 
+// ─── Step-by-Step Guide ──────────────────────────────────────────────
+export const guideStepSchema = z.object({
+  title: z.string().describe("Short action title, e.g. 'Google Business Profil optimieren'"),
+  description: z.string().describe("1-2 sentences explaining what to do and why it helps"),
+  impact: z.enum(["high", "medium", "low"]).describe("How much this step improves AI visibility"),
+  aiPrompt: z.string().nullable().describe("An example ChatGPT/AI prompt the user can copy to get help with this step, null if not applicable"),
+});
+
+export type GuideStep = z.infer<typeof guideStepSchema>;
+
 // ─── Full Analysis Result ────────────────────────────────────────────
 const promptCategoryIdSchema = z.enum(["direct", "category", "bestof", "keyword", "comparison", "detail"]);
 
@@ -103,6 +113,7 @@ export const fullAnalysisSchema = z.object({
   score: z.number(),
   scoreBreakdown: z.record(promptCategoryIdSchema, z.number()),
   recommendations: z.array(z.string()),
+  guide: z.array(guideStepSchema),
   timestamp: z.string(),
 });
 
@@ -118,6 +129,7 @@ export interface FullAnalysis {
   score: number;
   scoreBreakdown: Record<PromptCategoryId, number>;
   recommendations: string[];
+  guide: GuideStep[];
   timestamp: string;
 }
 
