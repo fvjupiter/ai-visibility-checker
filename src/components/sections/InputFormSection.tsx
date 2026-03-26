@@ -27,7 +27,7 @@ export default function InputFormSection({ onSubmit, isLoading }: InputFormSecti
     keywords: null,
   });
 
-  const isValid = form.businessName.trim() !== "" && form.category.trim() !== "" && form.location.trim() !== "";
+  const isValid = (form.businessName ?? "").trim() !== "" && (form.category ?? "").trim() !== "" && (form.location ?? "").trim() !== "";
 
   function handleChange(field: keyof BusinessInput, value: string) {
     setForm((prev) => ({

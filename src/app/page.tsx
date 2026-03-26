@@ -5,6 +5,7 @@ import HeroSection from "@/components/sections/HeroSection";
 import InputFormSection from "@/components/sections/InputFormSection";
 import LoadingSection from "@/components/sections/LoadingSection";
 import ResultsSection from "@/components/sections/ResultsSection";
+import DarkModeToggle from "@/components/ui/DarkModeToggle";
 import type { BusinessInput, FullAnalysis } from "@/lib/schemas";
 
 export default function Home() {
@@ -45,6 +46,11 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      {/* Dark mode toggle — fixed top right */}
+      <div className="fixed top-4 right-4 z-50">
+        <DarkModeToggle />
+      </div>
+
       <main className="flex-1">
         <HeroSection />
         <InputFormSection onSubmit={handleSubmit} isLoading={isLoading} />

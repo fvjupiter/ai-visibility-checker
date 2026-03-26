@@ -1,6 +1,7 @@
 import type { FullAnalysis } from "@/lib/schemas";
 import { PROMPT_CATEGORIES } from "@/lib/schemas";
 import ScoreRing from "@/components/ui/ScoreRing";
+import RadarChart from "@/components/ui/RadarChart";
 import PromptResultCards from "@/components/ui/PromptResultCards";
 import FactCheckList from "@/components/ui/FactCheckList";
 import CompetitorOverview from "@/components/ui/CompetitorOverview";
@@ -28,7 +29,7 @@ export default function ResultsSection({ analysis }: ResultsSectionProps) {
               <p className="mt-1 text-sm text-muted">
                 {business.category} · {business.location}
               </p>
-              {/* Score breakdown */}
+              {/* Score breakdown bars */}
               <div className="mt-4 space-y-2">
                 {PROMPT_CATEGORIES.filter((c) => c.weight > 0).map((category) => {
                   const catScore = scoreBreakdown[category.id] ?? 0;
@@ -53,8 +54,16 @@ export default function ResultsSection({ analysis }: ResultsSectionProps) {
           </div>
         </div>
 
+        {/* Radar Chart — Sichtbarkeitsprofil */}
+        <div className="animate-fade-in-up rounded-2xl border border-card-border bg-card p-6 sm:p-8" style={{ animationDelay: "50ms" }}>
+          <h3 className="text-lg font-semibold text-foreground text-center mb-4">
+            Sichtbarkeitsprofil
+          </h3>
+          <RadarChart scores={scoreBreakdown} />
+        </div>
+
         {/* Fact Check */}
-        <div className="animate-fade-in-up" style={{ animationDelay: "100ms" }}>
+        <div className="animate-fade-in-up" style={{ animationDelay: "150ms" }}>
           <FactCheckList
             detailsFound={detailResult?.result.detailsFound ?? null}
             businessName={business.businessName}
@@ -62,17 +71,17 @@ export default function ResultsSection({ analysis }: ResultsSectionProps) {
         </div>
 
         {/* Prompt Result Cards */}
-        <div className="animate-fade-in-up" style={{ animationDelay: "200ms" }}>
+        <div className="animate-fade-in-up" style={{ animationDelay: "250ms" }}>
           <PromptResultCards results={results} />
         </div>
 
         {/* Competitor Overview */}
-        <div className="animate-fade-in-up" style={{ animationDelay: "300ms" }}>
+        <div className="animate-fade-in-up" style={{ animationDelay: "350ms" }}>
           <CompetitorOverview results={results} />
         </div>
 
         {/* Recommendations */}
-        <div className="animate-fade-in-up" style={{ animationDelay: "400ms" }}>
+        <div className="animate-fade-in-up" style={{ animationDelay: "450ms" }}>
           <RecommendationsList recommendations={recommendations} />
         </div>
       </div>
