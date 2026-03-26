@@ -1,0 +1,150 @@
+import { openai } from "@ai-sdk/openai";
+import { generateText, Output } from "ai";
+import { z } from "zod";
+import { generatePrompts } from "@/lib/prompts";
+import { buildFullAnalysis } from "@/lib/scoring";
+import {
+  businessInputSchema,
+  promptResultSchema,
+  detailsFoundSchema,
+  type AnalysisResult,
+  type PromptCategoryId,
+} from "@/lib/schemas";
+
+// Schema for non-detail prompts (no detailsFound field)
+const standardResultSchema = z.object({
+  mentioned: z.boolean().describe("Whether the business was mentioned in the response"),
+  position: z.number().nullable().describe("Position in the list (1 = first recommendation, null if not listed)"),
+  totalResults: z.number().nullable().describe("Total number of businesses mentioned in the response"),
+  sentiment: z
+    .enum(["positive", "neutral", "negative"])
+    .nullable()
+    .describe("Sentiment of the mention (positive, neutral, or negative)"),
+  quote: z.string().nullable().describe("The exact text excerpt where the business is mentioned"),
+  competitors: z.array(z.string()).describe("Names of other businesses mentioned in the response"),
+});
+
+// Schema for the detail-check prompt (includes detailsFound)
+const detailResultSchema = z.object({
+  mentioned: z.boolean().describe("Whether the business was mentioned/recognized"),
+  position: z.number().nullable(),
+  totalResults: z.number().nullable(),
+  sentiment: z.enum(["positive", "neutral", "negative"]).nullable(),
+  quote: z.string().nullable().describe("Summary of what the AI knows about this business"),
+  competitors: z.array(z.string()),
+  detailsFound: detailsFoundSchema.describe(
+    "Which specific details the AI knows about the business"
+  ),
+});
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const input = businessInputSchema.parse(body);
+    const prompts = generatePrompts(input);
+
+    // Run all 6 prompts in parallel using Promise.all
+    const analysisResults = await Promise.all(
+      prompts.map(async ({ id, prompt }) => {
+        const isDetailCheck = id === "detail";
+        const schema = isDetailCheck ? detailResultSchema : standardResultSchema;
+
+        const systemPrompt = isDetailCheck
+          ? `Du bist ein Analyse-Tool. Der Nutzer fragt nach Informationen über ein lokales Unternehmen.
+Durchsuche das Web nach aktuellen Informationen über dieses Unternehmen.
+Analysiere deine Antwort und extrahiere strukturierte Daten darüber, welche Informationen du gefunden hast.
+Setze "mentioned" auf true, wenn du das Unternehmen identifizieren konntest.
+Für "detailsFound": setze jeden Wert auf true nur wenn du die Information tatsächlich gefunden hast, und auf false wenn nicht.
+Setze "addressCorrect" nur auf true, wenn die gefundene Adresse mit "${input.address || "unbekannt"}" übereinstimmt.`
+          : `Du bist ein Analyse-Tool. Der Nutzer stellt eine Suchanfrage zu lokalen Unternehmen.
+Durchsuche das Web nach aktuellen Informationen und Empfehlungen.
+Beantworte die Frage ausführlich, dann analysiere deine eigene Antwort im Hinblick auf das Unternehmen "${input.businessName}".
+- "mentioned": true wenn "${input.businessName}" (oder eine erkennbare Variante davon) in deiner Antwort vorkommt
+- "position": die Position in einer nummerierten Liste (1 = erste Empfehlung), null wenn nicht in einer Liste
+- "totalResults": Gesamtzahl der genannten Unternehmen
+- "sentiment": Tonalität der Erwähnung (positive/neutral/negative), null wenn nicht erwähnt
+- "quote": der genaue Textausschnitt, in dem das Unternehmen erwähnt wird, null wenn nicht erwähnt
+- "competitors": Namen aller ANDEREN genannten Unternehmen (nicht "${input.businessName}" selbst)`;
+
+        try {
+          const result = await generateText({
+            model: openai("gpt-4o-mini"),
+            system: systemPrompt,
+            prompt,
+            tools: {
+              web_search: openai.tools.webSearch({
+                searchContextSize: "medium",
+                userLocation: {
+                  type: "approximate",
+                  city: input.location.split(",")[0]?.trim() || input.location,
+                  region: input.location,
+                },
+              }),
+            },
+            output: Output.object({ schema }),
+          });
+
+          const output = result.output;
+
+          // Extract detailsFound with proper typing
+          let detailsFound: AnalysisResult["result"]["detailsFound"] = null;
+          if (isDetailCheck && output && "detailsFound" in output) {
+            const df = output.detailsFound as Record<string, boolean>;
+            detailsFound = {
+              name: df.name ?? false,
+              address: df.address ?? false,
+              addressCorrect: df.addressCorrect ?? false,
+              openingHours: df.openingHours ?? false,
+              reviews: df.reviews ?? false,
+              website: df.website ?? false,
+              specialties: df.specialties ?? false,
+              phone: df.phone ?? false,
+            };
+          }
+
+          return {
+            categoryId: id as PromptCategoryId,
+            prompt,
+            result: {
+              mentioned: output?.mentioned ?? false,
+              position: output?.position ?? null,
+              totalResults: output?.totalResults ?? null,
+              sentiment: output?.sentiment ?? null,
+              quote: output?.quote ?? null,
+              competitors: output?.competitors ?? [],
+              detailsFound,
+              rawResponse: result.text || "",
+            },
+          } satisfies AnalysisResult;
+        } catch (error) {
+          console.error(`Error analyzing prompt "${id}":`, error);
+          // Return a failed result rather than crashing the whole analysis
+          return {
+            categoryId: id as PromptCategoryId,
+            prompt,
+            result: {
+              mentioned: false,
+              position: null,
+              totalResults: null,
+              sentiment: null,
+              quote: null,
+              competitors: [],
+              detailsFound: null,
+              rawResponse: `Fehler bei der Analyse: ${error instanceof Error ? error.message : "Unbekannter Fehler"}`,
+            },
+          } satisfies AnalysisResult;
+        }
+      })
+    );
+
+    const fullAnalysis = buildFullAnalysis(input, analysisResults);
+
+    return Response.json(fullAnalysis);
+  } catch (error) {
+    console.error("Analysis failed:", error);
+    return Response.json(
+      { error: error instanceof Error ? error.message : "Analyse fehlgeschlagen" },
+      { status: 500 }
+    );
+  }
+}
