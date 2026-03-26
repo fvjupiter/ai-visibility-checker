@@ -105,16 +105,24 @@ export function generateRecommendations(results: AnalysisResult[], score: number
     );
   }
 
-  // Competitors dominate
+  // Competitors dominate (case-insensitive deduplication)
   const allCompetitors = results.flatMap((r) => r.result.competitors);
-  const competitorFrequency = new Map<string, number>();
+  const competitorFrequency = new Map<string, { displayName: string; count: number }>();
   for (const comp of allCompetitors) {
-    competitorFrequency.set(comp, (competitorFrequency.get(comp) || 0) + 1);
+    const trimmed = comp.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    const existing = competitorFrequency.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      competitorFrequency.set(key, { displayName: trimmed, count: 1 });
+    }
   }
-  const topCompetitors = [...competitorFrequency.entries()]
-    .toSorted(([, a], [, b]) => b - a)
+  const topCompetitors = [...competitorFrequency.values()]
+    .toSorted((a, b) => b.count - a.count)
     .slice(0, 3)
-    .map(([name]) => name);
+    .map(({ displayName }) => displayName);
 
   if (topCompetitors.length > 0) {
     recommendations.push(

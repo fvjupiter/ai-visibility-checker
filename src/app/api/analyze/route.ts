@@ -43,6 +43,28 @@ export async function POST(request: Request) {
     const input = businessInputSchema.parse(body);
     const prompts = generatePrompts(input);
 
+    // Extract city from location — handles various formats:
+    // "Berlin, Friedrichshain" → "Berlin"
+    // "10247 Berlin" → "Berlin"
+    // "Berlin" → "Berlin"
+    // "München Schwabing" → "München"
+    function extractCity(location: string): string {
+      const trimmed = location.trim();
+      // If comma-separated, take the first part
+      if (trimmed.includes(",")) {
+        return trimmed.split(",")[0]!.trim();
+      }
+      // If starts with a postal code (digits), remove it and take the next word
+      const postalMatch = trimmed.match(/^\d{4,5}\s+(.+)/);
+      if (postalMatch) {
+        return postalMatch[1]!.split(/[\s,]/)[0]!.trim();
+      }
+      // Otherwise take the first word (likely the city)
+      return trimmed.split(/[\s,]/)[0]!.trim();
+    }
+
+    const city = extractCity(input.location);
+
     // Run all 6 prompts in parallel using Promise.all
     const analysisResults = await Promise.all(
       prompts.map(async ({ id, prompt }) => {
@@ -76,7 +98,7 @@ Beantworte die Frage ausführlich, dann analysiere deine eigene Antwort im Hinbl
                 searchContextSize: "medium",
                 userLocation: {
                   type: "approximate",
-                  city: input.location.split(",")[0]?.trim() || input.location,
+                  city,
                   region: input.location,
                 },
               }),

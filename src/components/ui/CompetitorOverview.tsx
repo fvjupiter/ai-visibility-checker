@@ -5,21 +5,26 @@ interface CompetitorOverviewProps {
 }
 
 export default function CompetitorOverview({ results }: CompetitorOverviewProps) {
-  // Aggregate competitor mentions across all prompts
-  const competitorFrequency = new Map<string, number>();
+  // Aggregate competitor mentions across all prompts (case-insensitive)
+  const competitorFrequency = new Map<string, { displayName: string; count: number }>();
   for (const result of results) {
     for (const comp of result.result.competitors) {
       const normalized = comp.trim();
-      if (normalized) {
-        competitorFrequency.set(normalized, (competitorFrequency.get(normalized) || 0) + 1);
+      if (!normalized) continue;
+      const key = normalized.toLowerCase();
+      const existing = competitorFrequency.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        competitorFrequency.set(key, { displayName: normalized, count: 1 });
       }
     }
   }
 
   if (competitorFrequency.size === 0) return null;
 
-  const sorted = [...competitorFrequency.entries()].toSorted(([, a], [, b]) => b - a);
-  const maxFreq = sorted[0]?.[1] ?? 1;
+  const sorted = [...competitorFrequency.values()].toSorted((a, b) => b.count - a.count);
+  const maxFreq = sorted[0]?.count ?? 1;
 
   return (
     <div className="rounded-xl border border-card-border bg-card p-5">
@@ -28,11 +33,11 @@ export default function CompetitorOverview({ results }: CompetitorOverviewProps)
         Diese Unternehmen werden statt dir empfohlen:
       </p>
       <div className="space-y-2.5">
-        {sorted.map(([name, count]) => (
-          <div key={name} className="flex items-center gap-3">
+        {sorted.map(({ displayName, count }) => (
+          <div key={displayName} className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-sm font-medium text-foreground truncate">{name}</span>
+                <span className="text-sm font-medium text-foreground truncate">{displayName}</span>
                 <span className="text-xs text-muted shrink-0 ml-2">
                   in {count} von {results.length} Antworten
                 </span>

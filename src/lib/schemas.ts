@@ -89,6 +89,23 @@ export const promptResultSchema = z.object({
 export type PromptResult = z.infer<typeof promptResultSchema>;
 
 // ─── Full Analysis Result ────────────────────────────────────────────
+const promptCategoryIdSchema = z.enum(["direct", "category", "bestof", "keyword", "comparison", "detail"]);
+
+const analysisResultSchema = z.object({
+  categoryId: promptCategoryIdSchema,
+  prompt: z.string(),
+  result: promptResultSchema,
+});
+
+export const fullAnalysisSchema = z.object({
+  business: businessInputSchema,
+  results: z.array(analysisResultSchema),
+  score: z.number(),
+  scoreBreakdown: z.record(promptCategoryIdSchema, z.number()),
+  recommendations: z.array(z.string()),
+  timestamp: z.string(),
+});
+
 export interface AnalysisResult {
   categoryId: PromptCategoryId;
   prompt: string;
