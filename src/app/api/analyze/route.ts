@@ -3,6 +3,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { generatePrompts } from "@/lib/prompts";
 import { buildFullAnalysis } from "@/lib/scoring";
+import { withRetry } from "@/lib/retry";
 import {
   businessInputSchema,
   promptResultSchema,
@@ -91,22 +92,27 @@ Beantworte die Frage ausführlich, dann analysiere deine eigene Antwort im Hinbl
 - "competitors": Namen aller ANDEREN genannten Unternehmen (nicht "${input.businessName}" selbst)`;
 
         try {
-          const result = await generateText({
-            model: openai("gpt-4o-mini"),
-            system: systemPrompt,
-            prompt,
-            tools: {
-              web_search: openai.tools.webSearch({
-                searchContextSize: "medium",
-                userLocation: {
-                  type: "approximate",
-                  city,
-                  region: input.location,
+          const result = await withRetry(
+            () =>
+              generateText({
+                model: openai("gpt-4o-mini"),
+                temperature: 0,
+                system: systemPrompt,
+                prompt,
+                tools: {
+                  web_search: openai.tools.webSearch({
+                    searchContextSize: "medium",
+                    userLocation: {
+                      type: "approximate",
+                      city,
+                      region: input.location,
+                    },
+                  }),
                 },
+                output: Output.object({ schema }),
               }),
-            },
-            output: Output.object({ schema }),
-          });
+            { retries: 2, delayMs: 1000, label: `prompt-${id}` }
+          );
 
           const output = result.output;
 
@@ -141,7 +147,7 @@ Beantworte die Frage ausführlich, dann analysiere deine eigene Antwort im Hinbl
             },
           } satisfies AnalysisResult;
         } catch (error) {
-          console.error(`Error analyzing prompt "${id}":`, error);
+          console.error(`Error analyzing prompt "${id}" (after retries):`, error);
           // Return a failed result rather than crashing the whole analysis
           return {
             categoryId: id as PromptCategoryId,
@@ -154,6 +160,7 @@ Beantworte die Frage ausführlich, dann analysiere deine eigene Antwort im Hinbl
               quote: null,
               competitors: [],
               detailsFound: null,
+              error: true,
               rawResponse: `Fehler bei der Analyse: ${error instanceof Error ? error.message : "Unbekannter Fehler"}`,
             },
           } satisfies AnalysisResult;
@@ -178,14 +185,17 @@ Beantworte die Frage ausführlich, dann analysiere deine eigene Antwort im Hinbl
             .join(", ")
         : "keine Details verfügbar";
 
-      const guideResult = await generateText({
-        model: openai("gpt-4o"),
-        output: Output.object({
-          schema: z.object({
-            steps: z.array(guideStepSchema).describe("3-5 actionable steps sorted by impact (high first)"),
-          }),
-        }),
-        system: `Du bist ein KI-Sichtbarkeits-Berater für lokale Unternehmen. Erstelle einen konkreten, priorisierten Maßnahmenplan.
+      const guideResult = await withRetry(
+        () =>
+          generateText({
+            model: openai("gpt-4o"),
+            temperature: 0,
+            output: Output.object({
+              schema: z.object({
+                steps: z.array(guideStepSchema).describe("3-5 actionable steps sorted by impact (high first)"),
+              }),
+            }),
+            system: `Du bist ein KI-Sichtbarkeits-Berater für lokale Unternehmen. Erstelle einen konkreten, priorisierten Maßnahmenplan.
 Regeln:
 - Maximal 5 Schritte, sortiert nach Impact (high zuerst)
 - Jeder Schritt muss spezifisch für dieses Unternehmen sein (nicht generisch)
@@ -193,7 +203,7 @@ Regeln:
 - Für jeden Schritt einen konkreten KI/ChatGPT-Prompt als Beispiel, den der Nutzer kopieren und nutzen kann, um bei der Umsetzung Hilfe zu bekommen
 - Sprache: Deutsch
 - Fokus auf die schwächsten Bereiche der Analyse`,
-        prompt: `Unternehmen: ${input.businessName}
+            prompt: `Unternehmen: ${input.businessName}
 Branche: ${input.category}
 Standort: ${input.location}
 Website: ${input.website || "keine"}
@@ -207,7 +217,9 @@ Detail-Check: ${detailsSummary}
 Wettbewerber: ${analysisResults.flatMap((r) => r.result.competitors).filter(Boolean).join(", ") || "keine erkannt"}
 
 Erstelle einen Step-by-Step-Maßnahmenplan, der die KI-Sichtbarkeit dieses Unternehmens verbessert.`,
-      });
+          }),
+        { retries: 2, delayMs: 1000, label: "guide-generation" }
+      );
 
       if (guideResult.output?.steps) {
         guide = guideResult.output.steps;

@@ -19,31 +19,18 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000). Click "Beispiel laden" → "KI-Sichtbarkeit prüfen" to run the showcase.
 
-## Approach & Prioritization
-
-Given the 120-minute constraint, the time was split roughly:
-
-| Phase | Time | Focus |
-|-------|------|-------|
-| **Concept & PRD** | ~15 min | Defined the 6-prompt strategy, scoring formula, and component tree before writing code |
-| **Core engine** | ~30 min | Zod schemas, prompt generation, scoring algorithm, API route with parallel OpenAI calls |
-| **UI components** | ~45 min | Form, results dashboard, score ring, radar chart, fact-check list, competitor bars, recommendations |
-| **Polish & dark mode** | ~20 min | Dark mode toggle, radar chart visualization, animation tuning, error states |
-
-**Key decision:** Invest in the prompt strategy and scoring methodology first — a creative measurement approach matters more than pixel-perfect UI in this context.
-
 ## How "AI Visibility" Is Measured
 
 The tool doesn't just ask "do you know this business?" — it simulates 6 real-world search patterns that users actually use with ChatGPT:
 
-| # | Category | What It Tests | Weight |
-|---|----------|---------------|--------|
-| 1 | **Direkte Suche** | Does the AI recognize the business by name? | 25% |
-| 2 | **Kategorie-Suche** | Does it appear in "recommend me X in Y" lists? | 25% |
-| 3 | **Best-of-Suche** | Ranking position in "best X near Y" queries | 20% |
-| 4 | **Keyword-Suche** | Found when searching for specialties/keywords? | 15% |
-| 5 | **Vergleichs-Suche** | Mentioned in competitive comparisons? | 15% |
-| 6 | **Detail-Check** | How much does the AI know? (feeds fact-check, not scored) | — |
+| #   | Category             | What It Tests                                             | Weight |
+| --- | -------------------- | --------------------------------------------------------- | ------ |
+| 1   | **Direkte Suche**    | Does the AI recognize the business by name?               | 25%    |
+| 2   | **Kategorie-Suche**  | Does it appear in "recommend me X in Y" lists?            | 25%    |
+| 3   | **Best-of-Suche**    | Ranking position in "best X near Y" queries               | 20%    |
+| 4   | **Keyword-Suche**    | Found when searching for specialties/keywords?            | 15%    |
+| 5   | **Vergleichs-Suche** | Mentioned in competitive comparisons?                     | 15%    |
+| 6   | **Detail-Check**     | How much does the AI know? (feeds fact-check, not scored) | —      |
 
 **Score formula:** Each category gets 0–100 based on mention, position, and sentiment. The weighted total produces a final 0–100 score classified as Unsichtbar → Sehr sichtbar.
 
@@ -65,13 +52,13 @@ All prompts use OpenAI's **web search** capability (Responses API) so results re
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Framework | Next.js 16 (App Router, React 19, React Compiler) |
-| Styling | Tailwind CSS v4 (`@theme` in globals.css, no config file) |
-| AI | Vercel AI SDK v6 + `@ai-sdk/openai` with web search |
-| Validation | Zod v4 (form input + structured AI output schemas) |
-| Package manager | pnpm |
+| Layer           | Technology                                                |
+| --------------- | --------------------------------------------------------- |
+| Framework       | Next.js 16 (App Router, React 19, React Compiler)         |
+| Styling         | Tailwind CSS v4 (`@theme` in globals.css, no config file) |
+| AI              | Vercel AI SDK v6 + `@ai-sdk/openai` with web search       |
+| Validation      | Zod v4 (form input + structured AI output schemas)        |
+| Package manager | pnpm                                                      |
 
 ## Project Structure
 
@@ -104,24 +91,18 @@ src/
 
 ## Environment Variables
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `OPENAI_API_KEY` | OpenAI API key (needs access to `gpt-4o-mini` and web search) | Yes |
+| Variable         | Description                                                   | Required |
+| ---------------- | ------------------------------------------------------------- | -------- |
+| `OPENAI_API_KEY` | OpenAI API key (needs access to `gpt-4o-mini` and web search) | Yes      |
 
 ## Design Decisions
 
-| Decision | Why |
-|----------|-----|
-| **6 distinct prompt categories** | Simulates how real users search — a single prompt can't capture all visibility dimensions |
-| **Web search enabled** | AI answers based on current web data, not stale training knowledge — more accurate for local businesses |
-| **Parallel API calls** | All 6 prompts fire simultaneously via `Promise.all` — total latency ≈ single slowest call (~8-15s) |
-| **Structured output via Zod** | Forces the AI to return parseable JSON — no regex/string parsing of freeform text |
-| **Rule-based recommendations** | Deterministic tips based on actual results — no second AI call needed, instant and predictable |
-| **Client-side page.tsx** | Single-page app feel — form, loading, results all manage state in one component for simpler UX flow |
+| Decision                          | Why                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **6 distinct prompt categories**  | Simulates how real users search — a single prompt can't capture all visibility dimensions               |
+| **Web search enabled**            | AI answers based on current web data, not stale training knowledge — more accurate for local businesses |
+| **Parallel API calls**            | All 6 prompts fire simultaneously via `Promise.all` — total latency ≈ single slowest call (~8-15s)      |
+| **Structured output via Zod**     | Forces the AI to return parseable JSON — no regex/string parsing of freeform text                       |
+| **Rule-based recommendations**    | Deterministic tips based on actual results — no second AI call needed, instant and predictable          |
+| **Client-side page.tsx**          | Single-page app feel — form, loading, results all manage state in one component for simpler UX flow     |
 | **Sky blue accent (not emerald)** | Pivoted during build from the PRD's emerald to sky blue for better contrast and a more distinctive look |
-
-## What I'd Build Next
-
-1. **Multi-LLM comparison** — Run the same 6 prompts against Claude, Gemini, and Perplexity to show visibility across AI platforms
-2. **Historical tracking** — Save results per business and show visibility trends over time ("your score improved from 45 to 72 this month")
-3. **PDF export** — One-click download of the full analysis as a branded report — useful for business owners sharing with marketing teams

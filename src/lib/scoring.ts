@@ -60,14 +60,20 @@ export function calculateScore(results: AnalysisResult[]): {
     }
   }
 
-  // Weighted total
+  // Weighted total — exclude errored prompts and re-normalize
   let totalScore = 0;
+  let totalWeight = 0;
   for (const category of PROMPT_CATEGORIES) {
+    const result = results.find((r) => r.categoryId === category.id);
+    if (result?.result.error) continue; // Errored prompts don't penalize the score
     totalScore += (breakdown[category.id] ?? 0) * category.weight;
+    totalWeight += category.weight;
   }
 
-  // Clamp to 0-100
-  const score = Math.round(Math.max(0, Math.min(100, totalScore)));
+  // Re-normalize: if some prompts errored, scale up the remaining weight
+  const score = totalWeight > 0
+    ? Math.round(Math.max(0, Math.min(100, totalScore / totalWeight)))
+    : 0;
 
   return { score, breakdown: breakdown as Record<PromptCategoryId, number> };
 }

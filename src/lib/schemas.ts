@@ -83,6 +83,7 @@ export const promptResultSchema = z.object({
   quote: z.string().nullable(),
   competitors: z.array(z.string()),
   detailsFound: detailsFoundSchema.nullable(),
+  error: z.boolean().optional(),
   rawResponse: z.string(),
 });
 

@@ -15,6 +15,7 @@ interface ResultsSectionProps {
 export default function ResultsSection({ analysis }: ResultsSectionProps) {
   const { score, scoreBreakdown, results, recommendations, guide, business } = analysis;
   const detailResult = results.find((r) => r.categoryId === "detail");
+  const erroredCount = results.filter((r) => r.result.error).length;
 
   return (
     <section className="px-6 pb-20">
@@ -54,6 +55,17 @@ export default function ResultsSection({ analysis }: ResultsSectionProps) {
             </div>
           </div>
         </div>
+
+        {/* Error Warning Banner */}
+        {erroredCount > 0 && (
+          <div className="animate-fade-in-up rounded-xl border border-amber-500/30 bg-amber-500/5 px-5 py-4">
+            <p className="text-sm text-amber-300">
+              <span className="font-medium">⚠️ {erroredCount} von {results.length} Abfragen</span>{" "}
+              sind trotz Wiederholung fehlgeschlagen und wurden nicht in die Bewertung einbezogen.
+              Das Ergebnis basiert auf den {results.length - erroredCount} erfolgreichen Abfragen.
+            </p>
+          </div>
+        )}
 
         {/* Radar Chart — Sichtbarkeitsprofil */}
         <div className="animate-fade-in-up rounded-2xl border border-card-border bg-card p-6 sm:p-8" style={{ animationDelay: "50ms" }}>
